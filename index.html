@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIAR'S TABLE</title>
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#171512;--gold:#d8b36a;--muted:#aaa49a;--red:#a94446;--blue:#75a8e8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -12%,#49351d 0%,#17120c 34%,#090909 72%);color:#f5f0e5;font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
+main{width:min(680px,100%);margin:auto;padding:22px 16px 50px}.brand{text-align:center;margin:12px 0 28px;padding:18px 8px 20px;border-bottom:1px solid #8c6a35}.brand small{letter-spacing:.28em;color:var(--gold);font-size:11px}.brand h1{font-family:Georgia,serif;letter-spacing:.12em;font-size:clamp(34px,9vw,52px);margin:10px 0;text-shadow:0 2px 18px #b88b3c55}.tag{color:var(--muted);font-size:13px}
+.card{background:linear-gradient(145deg,#211c14f2,#12110ff5);border:1px solid #8c6a354f;border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 14px 34px #0008}
+h2{font-family:Georgia,serif;font-size:19px;letter-spacing:.04em;margin:0 0 14px;color:var(--gold)}label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}
+input{width:100%;padding:14px;border-radius:10px;border:1px solid #66563b;background:#0d0c0a;color:white;font-size:16px}
+button{border:1px solid #e5c783;border-radius:10px;padding:14px 16px;font-weight:750;font-size:15px;cursor:pointer;background:linear-gradient(180deg,#e5c783,#b88a43);color:#21170a;box-shadow:0 4px 12px #0005}
+button.secondary{background:linear-gradient(180deg,#39342b,#24211c);border-color:#6d5a3c;color:#f2e5c8}button.red{background:linear-gradient(180deg,#8c3839,#542123);border-color:#b95b55;color:white}button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1}.hidden{display:none!important}
+.notice{color:var(--muted);font-size:13px;line-height:1.6}.code{font-size:30px;letter-spacing:.22em;text-align:center;color:var(--gold);font-weight:800}
+.players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.player{background:#292218;border:1px solid #59472b;border-radius:10px;padding:11px;font-size:14px}.player b{color:var(--gold)}.you{outline:1px solid var(--gold)}
+.choice{flex:1;min-height:112px;background:linear-gradient(145deg,#30271a,#17130e);color:white;border:1px solid #79603a}.choice.selected{border:2px solid var(--gold);background:linear-gradient(145deg,#554326,#292015);box-shadow:0 0 18px #d8b36a35}.choice strong{display:block;font-size:22px;margin-bottom:6px}.choice span{font-size:12px;color:#c4c5ce}
+.scoreline{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #ffffff12}.pill{font-size:12px;padding:5px 9px;border-radius:20px;background:#382e1d;border:1px solid #725a32;color:#ead7ad}
+#status{white-space:pre-line;color:#f0d6a3;font-size:14px}.result{font-size:16px;line-height:1.8}.foot{text-align:center;color:#817765;font-size:11px;margin-top:24px;letter-spacing:.12em}
+@media(max-width:420px){main{padding:14px 12px 36px}.card{padding:15px}.row{gap:7px}.choice{min-height:104px;padding:10px 6px}.code{font-size:26px}}\n</style>
+</head>
+<body><main>
+<header class="brand"><small>THE SOCIAL BLUFF GAME</small><h1>LIAR'S TABLE</h1><div class="tag">信じるか、裏切るか。最後まで読めるか。</div></header>
+<section id="setup" class="card">
+<h2>ゲームに参加</h2>
+<label>あなたの名前</label><input id="name" maxlength="12" placeholder="例：カワノ">
+<div class="row" style="margin-top:14px"><button id="create">ルームを作る</button><button class="secondary" id="showJoin">コードで参加</button></div>
+<div style="margin-top:10px"><button class="secondary" id="soloStart" style="width:100%">ソロプレイ（CPU対戦）</button></div>
+<div id="joinArea" class="hidden"><label>ルームコード</label><input id="joinCode" maxlength="5" placeholder="ABCDE" autocapitalize="characters"><button id="join" style="width:100%;margin-top:10px">参加する</button></div>
+<p class="notice">4〜8人用・全5ラウンド。全員が自分のスマホから同じルームに入ってね。</p>
+</section>
+<section id="soloGame" class="hidden">
+<div class="card"><div class="row" style="align-items:center"><div><span class="pill">SOLO MODE</span><h2 style="margin:10px 0 0">CPU TABLE</h2></div><div class="code">ROUND <span id="soloRound">1</span>/5</div></div>
+<p class="notice">あなた1人＋CPU 3人の心理戦。CPUの性格を読み、5ラウンドで最も高い得点を目指そう。</p>
+<div class="players" id="soloPlayers"></div>
+</div>
+<div class="card"><h2>あなたの選択</h2>
+<p class="result">CPUたちはあなたの選択を見ていない。全員の選択が決まったら結果を公開する。</p>
+<div class="row"><button class="choice" id="soloTrust"><strong>🤝 信頼</strong><span>全員信頼なら全員 +2 pt</span></button><button class="choice" id="soloBetray"><strong>🗡 裏切り</strong><span>裏切りがいれば裏切り +3 / 信頼 -1</span></button></div>
+<p class="notice" id="soloHint">選択してください。</p>
+<button id="soloSubmit" style="width:100%" disabled>この選択で確定</button>
+<div id="soloReveal" class="hidden"><hr style="border-color:#ffffff18;margin:18px 0"><h2>ラウンド結果</h2><div id="soloResult" class="result"></div><button id="soloNext" style="width:100%;margin-top:12px">次のラウンドへ</button></div>
+</div>
+<div class="card"><h2>スコア</h2><div id="soloScores"></div></div>
+<div class="row"><button class="secondary" id="soloRestart">最初からやり直す</button><button class="red" id="soloExit">メニューへ戻る</button></div>
+</section>
+<section id="game" class="hidden">
+<div class="card"><div class="row" style="align-items:center"><div><span class="pill" id="phase">待機中</span><h2 style="margin:10px 0 0">ROOM</h2></div><div class="code" id="roomCode"></div></div><p class="notice">このコードを友達に共有しよう。</p><div class="row"><button class="secondary" id="copyCode">コードをコピー</button><button class="red" id="leave">退出</button></div></div>
+<div class="card"><h2>参加メンバー <span id="playerCount"></span></h2><div class="players" id="players"></div><p class="notice" id="lobbyHint"></p><button id="start" class="hidden" style="width:100%">ゲーム開始</button></div>
+<div class="card hidden" id="roundCard"><div class="row" style="align-items:center"><h2 id="roundTitle">ROUND 1 / 5</h2><span class="pill" id="submitted">0 / 0 回答</span></div>
+<p class="result">毎ラウンド、全員が秘密で「信頼」か「裏切り」を選ぶ。全員の回答後、ホストが結果を公開する。</p>
+<div class="row"><button class="choice" id="trust"><strong>🤝 信頼</strong><span>相手を信じる</span></button><button class="choice" id="betray"><strong>🗡 裏切り</strong><span>自分の利益を狙う</span></button></div>
+<p class="notice" id="choiceHint">まだ選択していません。</p><p class="notice">得点：全員が信頼なら全員 +2 pt。裏切りが1人以上なら、裏切った人 +3 pt、信頼した人 -1 pt。</p><button id="submitChoice" style="width:100%" disabled>この選択で確定</button>
+<button id="revealRound" class="hidden" style="width:100%;margin-top:12px">全員の選択を公開する</button><div id="reveal" class="hidden"><hr style="border-color:#ffffff18;margin:18px 0"><h2>ラウンド結果</h2><div id="resultText" class="result"></div><button id="nextRound" class="hidden" style="width:100%;margin-top:12px">次のラウンドへ</button></div>
+</div>
+<div class="card"><h2>スコア</h2><div id="scores"></div></div>
+</section>
+<p id="status"></p><div class="foot">LIAR'S TABLE · Prototype</div>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, get, set, update, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// Firebase Console の「プロジェクトの設定」→「マイアプリ」から値をコピーして入れてください。
+const firebaseConfig = {
+  apiKey: "AIzaSyCHBRjCKwXJhluFvq-NhoY8kk0CjCsynfg",
+  authDomain: "liars-table-28b4b.firebaseapp.com",
+  databaseURL: "https://liars-table-28b4b-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "liars-table-28b4b",
+  storageBucket: "liars-table-28b4b.firebasestorage.app",
+  messagingSenderId: "337570782114",
+  appId: "1:337570782114:web:77308fd3a92b99b65eb0fb",
+  measurementId: "G-G8GCDW2BBD"
+};
+const $ = id => document.getElementById(id);
+let app,auth,db,user=null,roomId=null,roomData=null,selected=null,unsubscribe=null;
+const status = msg => $("status").textContent=msg;
+const cleanName = s => s.trim().slice(0,12);
+function readyConfig(){return !firebaseConfig.apiKey.startsWith("ここに") && !firebaseConfig.databaseURL.startsWith("ここに")}
+function code(){return Math.random().toString(36).slice(2,7).toUpperCase()}
+function showGame(){ $("setup").classList.add("hidden");$("game").classList.remove("hidden"); }
+function showSetup(){ $("setup").classList.remove("hidden");$("game").classList.add("hidden"); }
+async function init(){
+ if(!readyConfig()){status("最初に firebaseConfig を設定してください。READMEの手順を見てね。");return}
+ try{app=initializeApp(firebaseConfig);auth=getAuth(app);db=getDatabase(app);await signInAnonymously(auth);onAuthStateChanged(auth,u=>{user=u})}
+ catch(e){status("Firebase接続エラー："+e.message)}
+}
+async function createRoom(){
+ const name=cleanName($("name").value);if(!name)return status("名前を入力してね。");
+ if(!user)return status("認証中です。数秒待ってもう一度押してね。");
+ for(let i=0;i<8;i++){const c=code(),r=ref(db,"rooms/"+c),snap=await get(r);if(!snap.exists()){
+  roomId=c;const now={host:user.uid,status:"lobby",round:1,players:{[user.uid]:{name,score:0}},rounds:{}};
+  await set(r,now);listen();return;
+ }}
+ status("ルームを作れませんでした。もう一度試してね。");
+}
+async function joinRoom(){
+ const name=cleanName($("name").value),c=$("joinCode").value.trim().toUpperCase();
+ if(!name||!c)return status("名前とルームコードを入力してね。");
+ if(!user)return status("認証中です。数秒待ってね。");
+ const r=ref(db,"rooms/"+c),s=await get(r);if(!s.exists())return status("そのルームは見つかりません。");
+ const d=s.val();if(d.status!=="lobby")return status("このゲームはすでに始まっています。");
+ if(Object.keys(d.players||{}).length>=8)return status("このルームは満員です。");
+ roomId=c;await update(ref(db,"rooms/"+c+"/players/"+user.uid),{name,score:0});listen();
+}
+function listen(){
+ if(unsubscribe)unsubscribe();showGame();$("roomCode").textContent=roomId;
+ const r=ref(db,"rooms/"+roomId);
+ const cb=onValue(r,s=>{if(!s.exists()){status("ルームが終了しました。");return}roomData=s.val();render()});
+ unsubscribe=()=>off(r,"value",cb);status("オンライン接続中");
+}
+function render(){
+ const d=roomData,players=d.players||{},ids=Object.keys(players),me=players[user.uid];
+ $("playerCount").textContent=`(${ids.length}/8)`;
+ $("players").innerHTML=ids.map(id=>`<div class="player ${id===user.uid?"you":""}">${esc(players[id].name)} ${id===d.host?"<b>HOST</b>":""} ${id===user.uid?"（あなた）":""}</div>`).join("");
+ $("lobbyHint").textContent=ids.length<4?"あと"+(4-ids.length)+"人で開始できます。":"4人以上集まりました。ホストが開始できます。";
+ $("start").classList.toggle("hidden",!(d.host===user.uid&&d.status==="lobby"&&ids.length>=4));
+ $("phase").textContent=d.status==="lobby"?"ロビー":d.status==="finished"?"終了":"対戦中";
+ $("roundCard").classList.toggle("hidden",d.status==="lobby");
+ $("roundTitle").textContent=`ROUND ${d.round||1} / 5`;
+ const rd=(d.rounds||{})[d.round]||{},choices=rd.choices||{};
+ $("submitted").textContent=`${Object.keys(choices).length} / ${ids.length} 回答`;
+ const myChoice=choices[user.uid];
+ $("trust").classList.toggle("selected",selected==="trust");$("betray").classList.toggle("selected",selected==="betray");
+ $("trust").disabled=!!myChoice||d.status!=="playing";$("betray").disabled=!!myChoice||d.status!=="playing";
+ $("submitChoice").disabled=!selected||!!myChoice||d.status!=="playing";
+ $("choiceHint").textContent=myChoice?"回答済み！全員の回答を待っています。":selected?"選択中："+(selected==="trust"?"信頼":"裏切り"):"まだ選択していません。";
+ $("revealRound").classList.toggle("hidden",!(d.status==="playing" && d.host===user.uid && !rd.resolved && ids.length>=4 && Object.keys(choices).length===ids.length));
+ $("reveal").classList.toggle("hidden",!rd.resolved);
+ if(rd.resolved){$("resultText").innerHTML=esc(rd.summary||"結果が公開されました。").replace(/\n/g,"<br>");$("nextRound").classList.toggle("hidden",d.host!==user.uid||d.status==="finished");}
+ else $("nextRound").classList.add("hidden");
+ $("scores").innerHTML=ids.sort((a,b)=>(players[b].score||0)-(players[a].score||0)).map(id=>`<div class="scoreline"><span>${esc(players[id].name)} ${id===user.uid?"（あなた）":""}</span><b>${players[id].score||0} pt</b></div>`).join("");
+ if(d.status==="finished"){$("roundTitle").textContent="GAME OVER";$("resultText").innerHTML="全5ラウンド終了！スコアを確認してね。";}
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("create").onclick=createRoom;$("showJoin").onclick=()=>$("joinArea").classList.toggle("hidden");$("join").onclick=joinRoom;
+$("copyCode").onclick=async()=>{try{await navigator.clipboard.writeText(roomId);status("ルームコードをコピーしました。")}catch{status("ルームコード："+roomId)}};
+$("leave").onclick=()=>{if(unsubscribe)unsubscribe();roomId=null;roomData=null;selected=null;showSetup();status("退出しました。")};
+$("start").onclick=async()=>{if(!roomData||roomData.host!==user.uid)return;await update(ref(db,"rooms/"+roomId),{status:"playing",round:1});};
+$("trust").onclick=()=>{selected="trust";render()};$("betray").onclick=()=>{selected="betray";render()};
+$("submitChoice").onclick=async()=>{if(!selected||!roomId)return;const r=ref(db,`rooms/${roomId}/rounds/${roomData.round}/choices/${user.uid}`);await set(r,selected);selected=null;};
+$("revealRound").onclick=async()=>{
+ const d=roomData;
+ if(!d||d.host!==user.uid||d.status!=="playing")return;
+ const ids=Object.keys(d.players||{}), rd=(d.rounds||{})[d.round]||{}, choices=rd.choices||{};
+ if(ids.length<4||ids.some(id=>!choices[id]))return status("全員の回答がそろっていません。");
+ if(rd.resolved)return;
+ const betrayals=ids.filter(id=>choices[id]==="betray").length;
+ const updates={};
+ let lines=[];
+ if(betrayals===0){
+   ids.forEach(id=>{updates["players/"+id+"/score"]=(d.players[id].score||0)+2;});
+   lines.push("全員が信頼を選んだ！");
+   lines.push("全員 +2 pt");
+ }else{
+   ids.forEach(id=>{
+     const delta=choices[id]==="betray"?3:-1;
+     updates["players/"+id+"/score"]=(d.players[id].score||0)+delta;
+     lines.push(d.players[id].name+"："+(choices[id]==="betray"?"裏切り":"信頼")+" ／ "+(delta>0?"+":"")+delta+" pt");
+   });
+   lines.unshift("裏切りが "+betrayals+" 人！");
+ }
+ updates["rounds/"+d.round+"/resolved"]=true;
+ updates["rounds/"+d.round+"/summary"]=lines.join("\\n");
+ await update(ref(db,"rooms/"+roomId),updates);
+ status("ラウンド結果を公開しました。");
+};
+$("nextRound").onclick=async()=>{
+ const d=roomData;if(d.host!==user.uid)return;
+ if(d.round>=5){await update(ref(db,"rooms/"+roomId),{status:"finished"});return;}
+ await update(ref(db,"rooms/"+roomId),{round:d.round+1});
+};
+$("name").value=localStorage.getItem("lt_name")||"";
+$("name").addEventListener("change",()=>localStorage.setItem("lt_name",cleanName($("name").value)));
+
+/* Solo prototype: local CPU opponents, no Firebase writes required. */
+let soloRound=1,soloSelected=null,soloDone=false;
+let soloPlayers=[];
+const cpuNames=["FOX","MIST","RAVEN"];
+function resetSolo(){
+ soloRound=1;soloSelected=null;soloDone=false;
+ soloPlayers=[{name:cleanName($("name").value)||"YOU",score:0,you:true},
+  {name:"FOX",score:0,style:"cautious",history:[]},
+  {name:"MIST",score:0,style:"random",history:[]},
+  {name:"RAVEN",score:0,style:"aggressive",history:[]}];
+ $("setup").classList.add("hidden");$("game").classList.add("hidden");$("soloGame").classList.remove("hidden");
+ renderSolo();
+}
+function renderSolo(){
+ $("soloRound").textContent=soloRound;
+ $("soloPlayers").innerHTML=soloPlayers.map((p,i)=>`<div class="player ${p.you?"you":""}"><b>${p.name}</b><br>${p.you?"あなた":"CPU"} · ${p.score} pt</div>`).join("");
+ $("soloScores").innerHTML=[...soloPlayers].sort((a,b)=>b.score-a.score).map(p=>`<div class="scoreline"><span>${p.name}${p.you?"（あなた）":""}</span><b>${p.score} pt</b></div>`).join("");
+ $("soloTrust").classList.toggle("selected",soloSelected==="trust");
+ $("soloBetray").classList.toggle("selected",soloSelected==="betray");
+ $("soloTrust").disabled=soloDone;$("soloBetray").disabled=soloDone;
+ $("soloSubmit").disabled=!soloSelected||soloDone;
+ $("soloHint").textContent=soloDone?"結果を確認して次のラウンドへ。":soloSelected?`選択中：${soloSelected==="trust"?"信頼":"裏切り"}`:"選択してください。";
+}
+function cpuChoice(p){
+ const last=p.history.at(-1);
+ let betrayalChance=p.style==="aggressive"?.68:p.style==="cautious"?.28:.5;
+ if(last==="betray") betrayalChance+=.15;
+ if(last==="trust") betrayalChance-=.08;
+ return Math.random()<Math.max(.08,Math.min(.9,betrayalChance))?"betray":"trust";
+}
+function revealSolo(){
+ const choices=[soloSelected,...soloPlayers.slice(1).map(cpuChoice)];
+ soloPlayers.slice(1).forEach((p,i)=>p.history.push(choices[i+1]));
+ const betrayals=choices.filter(c=>c==="betray").length;
+ const lines=soloPlayers.map((p,i)=>{
+  const c=choices[i],delta=betrayals===0?2:(c==="betray"?3:-1);
+  p.score+=delta;
+  return `${p.name}：${c==="trust"?"🤝 信頼":"🗡 裏切り"} ／ ${delta>0?"+":""}${delta} pt`;
+ });
+ $("soloResult").innerHTML=`<b>${betrayals===0?"全員が信頼！":"裏切り："+betrayals+"人"}</b><br>${lines.map(esc).join("<br>")}`;
+ soloDone=true;$("soloReveal").classList.remove("hidden");
+ if(soloRound===5){$("soloNext").textContent="最終結果を見る";}
+ renderSolo();
+}
+$("soloStart").onclick=resetSolo;
+$("soloTrust").onclick=()=>{if(!soloDone){soloSelected="trust";renderSolo()}};
+$("soloBetray").onclick=()=>{if(!soloDone){soloSelected="betray";renderSolo()}};
+$("soloSubmit").onclick=()=>{if(soloSelected&&!soloDone)revealSolo()};
+$("soloNext").onclick=()=>{
+ if(soloRound>=5){
+  const winner=[...soloPlayers].sort((a,b)=>b.score-a.score)[0];
+  $("soloResult").innerHTML+=`<br><br><b>ゲーム終了！トップ：${esc(winner.name)}（${winner.score} pt）</b>`;
+  $("soloNext").disabled=true;return;
+ }
+ soloRound++;soloSelected=null;soloDone=false;$("soloReveal").classList.add("hidden");$("soloNext").disabled=false;renderSolo();
+};
+$("soloRestart").onclick=resetSolo;
+$("soloExit").onclick=()=>{$("soloGame").classList.add("hidden");$("setup").classList.remove("hidden");$("soloNext").disabled=false;};
+\ninit();
+</script>
+</body></html>
